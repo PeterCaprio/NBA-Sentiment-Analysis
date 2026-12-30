@@ -34,7 +34,7 @@ def main(end=None):
         rows += parse(r.json(), day.isoformat())
         day += dt.timedelta(days=1)
         time.sleep(0.2)
-    with open("data/games.csv", "w", newline="") as f:
+    with open("data/games.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["date", "id", "away", "away_pts", "home", "home_pts"])
         w.writerows(rows)

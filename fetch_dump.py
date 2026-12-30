@@ -119,12 +119,12 @@ def main(paths):
     rows = [(t, d, len(s), f"{sum(s) / len(s):.4f}") for (t, d), s in sorted(scores.items()) if covered(d)]
     if not rows:
         raise SystemExit("no complete days found; data/sentiment.csv left as it was")
-    with open("data/sentiment.csv", "w", newline="") as f:
+    with open("data/sentiment.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["team", "date", "n", "mean"])
         w.writerows(rows)
     if top:
-        with open("data/top_posts.csv", "w", newline="") as f:
+        with open("data/top_posts.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["team", "date", "score", "title", "id"])
             w.writerows((t, d, *p) for (t, d), p in sorted(top.items()) if covered(d))

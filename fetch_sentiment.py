@@ -59,7 +59,7 @@ def fetch_day(team, day):
 def load_done(path):
     if not os.path.exists(path):
         return set()
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return {(r["team"], r["date"]) for r in csv.DictReader(f)}
 
 
@@ -71,7 +71,7 @@ def main(end=None):
     done = load_done(sp)
     jobs = [(t, d) for d in days for t in TEAMS if (t, d.isoformat()) not in done]
     new_s, new_t = not os.path.exists(sp), not os.path.exists(tp)
-    with open(sp, "a", newline="") as fs, open(tp, "a", newline="") as ft:
+    with open(sp, "a", newline="", encoding="utf-8") as fs, open(tp, "a", newline="", encoding="utf-8") as ft:
         ws, wt = csv.writer(fs), csv.writer(ft)
         if new_s:
             ws.writerow(["team", "date", "n", "mean"])

@@ -16,7 +16,7 @@ GAP_DAYS = 6
 def read(path):
     if not os.path.exists(path):
         return []
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -116,9 +116,9 @@ def main():
         raise SystemExit("data/sentiment.csv is missing or empty")
     data = assemble(sent, read("data/games.csv"), read("data/events.csv"), read("data/top_posts.csv"))
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    with open("template.html") as f:
+    with open("template.html", encoding="utf-8") as f:
         html = f.read().replace("/*DATA*/null", blob)
-    with open("index.html", "w") as f:
+    with open("index.html", "w", encoding="utf-8") as f:
         f.write(html)
     print(len(data["dates"]), "days;", sum(len(t["swings"]) for t in data["teams"].values()), "swings")
 
