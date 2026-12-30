@@ -2,11 +2,13 @@
 
 python fetch_dump.py RC_2026-10.zst RC_2026-11.zst [RS_2026-10.zst RS_2026-11.zst]
 
-Same sampling as fetch_sentiment.py. Pass every month in one run: a day is written only if
-the comment files cover all of it.
+Same sampling as fetch_sentiment.py. The sampled comments are kept in data/cache/, so a dump can
+be deleted once read, months can be added one at a time, and running with no files re-scores.
 """
 import csv
 import datetime as dt
+import glob
+import gzip
 import json
 import os
 import re
@@ -24,6 +26,7 @@ WANTED = re.compile(rb'"subreddit"\s*:\s*"(?:' + "|".join(v[1] for v in TEAMS.va
 CREATED = re.compile(rb'"created_utc"\s*:\s*"?(\d+)')
 PER_WINDOW = 100
 CHUNK = 1 << 24
+CACHE = "data/cache"
 
 
 def day_and_window(ts):
@@ -63,30 +66,62 @@ def matches(path, span):
                 return
 
 
+def extract(path):
+    """Keep only the sampled team-subreddit rows of one dump, in data/cache/."""
+    counts, rows, top, span = defaultdict(int), [], {}, [float("inf"), 0]
+    comments = os.path.basename(path).startswith("RC")
+    for o in matches(path, span):
+        team = SUBS[o["subreddit"].lower()]
+        day, win = day_and_window(o["created_utc"])
+        if day < SEASON_START:
+            continue
+        if comments:
+            if counts[team, day, win] < PER_WINDOW and sentiment.usable(o.get("author"), o.get("body")):
+                counts[team, day, win] += 1
+                rows.append([team, day, o["body"]])
+        elif (o.get("score") or 0) > top.get((team, day), (0,))[0]:
+            top[team, day] = (o["score"], o["title"], o["id"])
+    os.makedirs(CACHE, exist_ok=True)
+    out = os.path.join(CACHE, os.path.basename(path).removesuffix(".zst") + ".jsonl.gz")
+    with gzip.open(out + ".tmp", "wt", encoding="utf-8") as f:
+        for r in [span, *(rows if comments else ([t, d, *p] for (t, d), p in top.items()))]:
+            f.write(json.dumps(r) + "\n")
+    os.replace(out + ".tmp", out)
+
+
+def cached(kind):
+    for path in sorted(glob.glob(os.path.join(CACHE, kind + "_*.jsonl.gz"))):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            yield json.loads(next(f)), map(json.loads, f)
+
+
 def main(paths):
-    counts, scores, top, span = defaultdict(int), defaultdict(list), {}, [float("inf"), 0]
-    for path in sorted(paths):
-        comments = os.path.basename(path).startswith("RC")
-        for o in matches(path, span if comments else [float("inf"), 0]):
-            team = SUBS[o["subreddit"].lower()]
-            day, win = day_and_window(o["created_utc"])
-            if day < SEASON_START:
-                continue
-            if comments:
-                if counts[team, day, win] < PER_WINDOW and sentiment.usable(o.get("author"), o.get("body")):
-                    counts[team, day, win] += 1
-                    scores[team, day].append(sentiment.score(o["body"]))
-            elif (o.get("score") or 0) > top.get((team, day), (0,))[0]:
-                top[team, day] = (o["score"], o["title"], o["id"])
+    for path in paths:
+        extract(path)
+
+    scores, top, spans = defaultdict(list), {}, []
+    for span, rows in cached("RC"):
+        if spans and span[0] - spans[-1][1] <= 600:
+            spans[-1][1] = max(spans[-1][1], span[1])
+        else:
+            spans.append(span)
+        for team, day, body in rows:
+            scores[team, day].append(sentiment.score(body))
+    for _, rows in cached("RS"):
+        for team, day, *post in rows:
+            if post[0] > top.get((team, day), (0,))[0]:
+                top[team, day] = post
 
     def covered(day):
         a = dt.datetime.fromisoformat(day + "T10:00:00+00:00").timestamp()
-        return span[0] <= a and a + 86400 <= span[1] + 60
+        return any(lo <= a and a + 86400 <= hi + 60 for lo, hi in spans)
 
+    rows = [(t, d, len(s), f"{sum(s) / len(s):.4f}") for (t, d), s in sorted(scores.items()) if covered(d)]
+    if not rows:
+        raise SystemExit("no complete days found; data/sentiment.csv left as it was")
     with open("data/sentiment.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["team", "date", "n", "mean"])
-        rows = [(t, d, len(s), f"{sum(s) / len(s):.4f}") for (t, d), s in sorted(scores.items()) if covered(d)]
         w.writerows(rows)
     if top:
         with open("data/top_posts.csv", "w", newline="") as f:

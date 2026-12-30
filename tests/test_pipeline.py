@@ -67,3 +67,26 @@ def test_dump_filters_samples_and_drops_partial_days(tmp_path, monkeypatch):
     assert {(r["team"], r["date"]) for r in rows} == {(t, d) for t in ("LAL", "SA") for d in ("2026-11-01", "2026-11-02")}
     assert all(r["n"] == "800" for r in rows)
     assert all((float(r["mean"]) > 0) == (r["team"] == "LAL") for r in rows)
+
+
+def test_months_added_separately_after_deleting_dumps(tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+
+    import zstandard
+
+    import fetch_dump
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data").mkdir()
+    for name, start in (("RC_2026-10", (2026, 10, 30)), ("RC_2026-11", (2026, 11, 1))):
+        t0 = int(dt.datetime(*start, tzinfo=dt.timezone.utc).timestamp())
+        raw = "\n".join(json.dumps({"subreddit": "lakers", "author": "a", "created_utc": t0 + m * 60, "body": "great win"})
+                        for m in range(2 * 1440))
+        p = tmp_path / f"{name}.zst"
+        p.write_bytes(zstandard.ZstdCompressor().compress(raw.encode()))
+        fetch_dump.main([str(p)])
+        p.unlink()
+    days = [r["date"] for r in build.read("data/sentiment.csv")]
+    assert days == ["2026-10-30", "2026-10-31", "2026-11-01"]
+    fetch_dump.main([])
+    assert [r["date"] for r in build.read("data/sentiment.csv")] == days
