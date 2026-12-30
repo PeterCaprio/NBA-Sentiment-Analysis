@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NBA Subreddit Sentiment 2026–27</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--line:#257de0;--win:#0aac23;--loss:#dc3c3d;--ring:rgba(11,11,11,.1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:#338ced;--ring:rgba(255,255,255,.1)}}
+:root[data-theme=dark]{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--line:#338ced;--ring:rgba(255,255,255,.1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1680px;margin:0 auto;padding:28px 20px 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-bottom:20px}
+h1{font-size:22px;font-weight:650;margin:0;letter-spacing:-.01em}
+.controls{display:flex;flex-wrap:wrap;gap:8px}
+select,button.ctl{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:6px 10px;min-height:34px;cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--ink2);font-size:13px;margin-left:auto}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:14px}
+.card{background:var(--surface);border-radius:12px;box-shadow:0 0 0 1px var(--ring);padding:14px 14px 8px;min-width:0}
+.card.big{grid-column:1/-1}
+.card h2{font-size:15px;font-weight:650;margin:0;display:flex;align-items:baseline;gap:8px}
+.card h2 button{all:unset;cursor:pointer}
+.card h2 button:focus-visible,svg:focus-visible{outline:2px solid var(--line);outline-offset:3px;border-radius:4px}
+.card h2 a{color:var(--ink2);font-weight:400;font-size:13px;text-decoration:none}
+.card h2 a:hover{text-decoration:underline}
+.rec{margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+svg text{font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+svg text.ev{fill:var(--ink);font-weight:550}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--surface);color:var(--ink);border-radius:8px;box-shadow:0 0 0 1px var(--ring),0 6px 20px rgba(0,0,0,.18);padding:8px 10px;font-size:12px;max-width:260px;display:none}
+#tip b{font-size:14px}#tip div{color:var(--ink2)}#tip .s{color:var(--ink)}
+.tw{overflow-x:auto;background:var(--surface);border-radius:12px;box-shadow:0 0 0 1px var(--ring)}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 12px;text-align:left;border-bottom:1px solid var(--grid);white-space:nowrap}
+th{color:var(--ink2);font-weight:500}td.n,th.n{text-align:right}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>NBA Subreddit Sentiment <span style="color:var(--ink2);font-weight:400">2026–27</span></h1>
+<div class="controls">
+<select id="range" aria-label="Dates"><option value="0">Season</option><option value="30">Last 30 days</option><option value="14">Last 14 days</option></select>
+<select id="conf" aria-label="Conference"><option value="">All teams</option><option>East</option><option>West</option></select>
+<select id="sort" aria-label="Sort"><option value="name">A–Z</option><option value="rec">Record</option><option value="sent">Sentiment</option><option value="swing">Biggest swing</option></select>
+<button class="ctl" id="tbl" aria-pressed="false">Table</button>
+</div>
+<div class="legend">
+<span><svg width="18" height="8" style="width:18px"><path d="M1 4H17" stroke="var(--line)" stroke-width="2"/></svg>3-day average</span>
+<span><svg width="11" height="11" style="width:11px"><path d="M5.5 1L10.5 10H.5Z" fill="var(--win)"/></svg>Win</span>
+<span><svg width="11" height="11" style="width:11px"><path d="M5.5 10L10.5 1H.5Z" fill="var(--loss)"/></svg>Loss</span>
+<span><svg width="11" height="11" style="width:11px"><circle cx="5.5" cy="5.5" r="4" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>Swing</span>
+</div>
+</header>
+<div id="grid"></div>
+<div id="table" class="tw" hidden></div>
+</main>
+<div id="tip" role="status"></div>
+<script>
+const DATA=/*DATA*/null;
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const el=(p,n,a={},t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;p.append(e);return e};
+const h=(p,n,t,c)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;if(c)e.className=c;p.append(e);return e};
+const fmtD=d=>new Date(d+'T12:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const fmtS=v=>v==null?'–':(v<0?'−':'+')+Math.abs(v).toFixed(2);
+const gl=g=>`${g.r} ${g.pf}–${g.pa} ${g.home?'vs':'@'} ${g.opp}`;
+const D=DATA.dates,T=DATA.teams,tip=$('#tip');let big=null;
+const last=t=>t.line.findLast(v=>v!=null)??-9;
+const rec=t=>t.w/Math.max(1,t.w+t.l),sw=t=>Math.max(0,...t.swings.map(s=>Math.abs(s.delta)));
+const from=()=>{const r=+$('#range').value;return r?Math.max(0,D.length-r):0};
+function extent(i0){let lo=0,hi=0;for(const k in T)T[k].line.slice(i0).forEach(v=>{if(v!=null){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
+  return [Math.floor(lo*10)/10,Math.max(.1,Math.ceil(hi*10)/10)]}
+function draw(svg,k,i0,[lo,hi]){
+  const t=T[k],W=svg.clientWidth||430,isBig=k===big,top=isBig?56:44,ph=isBig?260:130,H=top+ph+22,L=32,R=8;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.height=H+'px';svg.replaceChildren();
+  const n=D.length-i0,x=i=>L+(W-L-R)*(n<2?.5:(i-i0)/(n-1)),y=v=>top+ph*(hi-v)/(hi-lo);
+  const step=hi-lo>.45?.2:.1;
+  for(let v=Math.ceil(lo/step-1e-9)*step;v<=hi+1e-9;v+=step){const z=Math.abs(v)<1e-9;
+    el(svg,'path',{d:`M${L} ${y(v)}H${W-R}`,stroke:z?'var(--axis)':'var(--grid)'});
+    el(svg,'text',{x:L-6,y:y(v)+4,'text-anchor':'end'},z?'0':(v<0?'−':'')+Math.abs(v).toFixed(1))}
+  const short=n<=31;let lastX=-99;
+  D.forEach((d,i)=>{if(i<i0)return;const dd=+d.slice(8);if(short?(i-i0)%7===0:dd===1){
+    if(x(i)-lastX<40||x(i)>W-R-14)return;lastX=x(i);
+    el(svg,'text',{x:x(i),y:H-6,'text-anchor':i===i0?'start':'middle'},short?fmtD(d):fmtD(d).split(' ')[0])}});
+  let p='',pen=0;for(let i=i0;i<D.length;i++){const v=t.line[i];if(v==null){pen=0;continue}p+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=1}
+  el(svg,'path',{d:p,fill:'none',stroke:'var(--line)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});
+  // swing labels: up to two rows above the plot, dropped to tooltip/table if no room
+  const rows=[[],[]];
+  t.swings.filter(s=>s.i>=i0&&t.line[s.i]!=null).forEach(s=>{const X=x(s.i),Y=y(t.line[s.i]);
+    el(svg,'circle',{cx:X,cy:Y,r:9,fill:'none',stroke:'var(--ink)','stroke-width':1.5});
+    if(!s.label)return;const tx=el(svg,'text',{class:'ev','text-anchor':'middle'},(s.delta>0?'↑ ':'↓ ')+s.label),w=tx.getBBox().width;
+    const c=Math.min(W-R-w/2,Math.max(L+w/2,X));
+    const r=rows.findIndex(q=>q.every(([a,b])=>c+w/2+8<a||c-w/2-8>b));
+    if(r<0){tx.remove();return}rows[r].push([c-w/2,c+w/2]);const ly=r?16:32;
+    tx.setAttribute('x',c);tx.setAttribute('y',ly);
+    const blocked=!r?false:rows[0].some(([a,b])=>X>a-2&&X<b+2);
+    el(svg,'path',{d:`M${X} ${blocked?37:ly+5}V${Y-10}`,stroke:'var(--axis)'})});
+  const z=isBig?6:4.5;
+  t.games.forEach(g=>{const i=D.indexOf(g.d);if(i<i0||t.line[i]==null)return;const X=x(i),Y=y(t.line[i]),u=g.r==='W'?1:-1;
+    el(svg,'path',{d:`M${X} ${Y-u*z}L${X+z} ${Y+u*z*.8}H${X-z}Z`,fill:u>0?'var(--win)':'var(--loss)',stroke:'var(--surface)','stroke-width':1.5,'paint-order':'stroke'})});
+  const cross=el(svg,'path',{stroke:'var(--axis)',visibility:'hidden'});
+  const show=(i,cx,cy)=>{i=Math.max(i0,Math.min(D.length-1,i));svg._i=i;
+    cross.setAttribute('d',`M${x(i)} ${top}V${top+ph}`);cross.setAttribute('visibility','visible');
+    tip.replaceChildren();h(tip,'b',fmtS(t.line[i]));h(tip,'div',fmtD(D[i]));
+    t.games.filter(g=>g.d===D[i]).forEach(g=>h(tip,'div',gl(g),'s'));
+    t.swings.filter(s=>s.i===i).forEach(s=>{h(tip,'div',`Swing ${fmtS(s.delta)}${s.label?' · '+s.label:''}`,'s');if(s.post)h(tip,'div',s.post.title)});
+    tip.style.display='block';const b=tip.getBoundingClientRect();
+    tip.style.left=Math.max(4,cx+14+b.width>innerWidth?cx-b.width-14:cx+14)+'px';tip.style.top=Math.max(4,Math.min(innerHeight-b.height-4,cy-b.height/2))+'px'};
+  const hide=()=>{cross.setAttribute('visibility','hidden');tip.style.display='none'};
+  svg.onpointermove=e=>{const b=svg.getBoundingClientRect();show(Math.round(i0+(e.clientX-b.left-L)/(W-L-R)*(n-1)),e.clientX,e.clientY)};
+  svg.onpointerleave=hide;svg.onblur=hide;
+  const kb=i=>{const b=svg.getBoundingClientRect();show(i,b.left+x(Math.max(i0,Math.min(D.length-1,i))),b.top+top)};
+  svg.onfocus=()=>{if(svg.matches(':focus-visible'))kb(svg._i??D.length-1)};
+  svg.onkeydown=e=>{const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(m){e.preventDefault();kb((svg._i??D.length-1)+m)}};
+}
+function render(){
+  const c=$('#conf').value,s=$('#sort').value,i0=from(),ex=extent(i0),g=$('#grid');
+  const f={name:(a,b)=>T[a].name.localeCompare(T[b].name),rec:(a,b)=>rec(T[b])-rec(T[a]),sent:(a,b)=>last(T[b])-last(T[a]),swing:(a,b)=>sw(T[b])-sw(T[a])}[s];
+  const ks=Object.keys(T).filter(k=>!c||T[k].conf===c).sort(f);g.replaceChildren();
+  ks.forEach(k=>{const t=T[k],d=h(g,'section',null,'card'+(k===big?' big':'')),hd=h(d,'h2');
+    const b=h(hd,'button',t.name);b.setAttribute('aria-expanded',k===big);b.onclick=()=>{big=big===k?null:k;render()};
+    const a=h(hd,'a','r/'+t.sub);a.href='https://www.reddit.com/r/'+t.sub;h(hd,'span',`${t.w}–${t.l}`,'rec');
+    const v=el(d,'svg',{tabindex:0,role:'img','aria-label':`${t.name} sentiment`});draw(v,k,i0,ex)});
+  const w=$('#table');w.replaceChildren();const tb=h(w,'table'),hr=h(h(tb,'thead'),'tr');
+  ['Team','Date','Sentiment','Comments','Game','Swing','Event'].forEach((x,i)=>h(hr,'th',x,i===2||i===3||i===5?'n':''));
+  const bd=h(tb,'tbody');if(!w.hidden)ks.forEach(k=>{const t=T[k];for(let i=D.length-1;i>=i0;i--){const r=h(bd,'tr'),q=t.swings.find(s=>s.i===i),gm=t.games.filter(g=>g.d===D[i]);
+    h(r,'td',t.name);h(r,'td',fmtD(D[i]));h(r,'td',fmtS(t.line[i]),'n');h(r,'td',t.n[i],'n');h(r,'td',gm.map(gl).join(', '));h(r,'td',q?fmtS(q.delta):'','n');
+    const e=h(r,'td');if(q&&q.label){if(q.src){const a=h(e,'a',q.label);a.href=q.src;a.style.color='inherit'}else e.textContent=q.label}}});
+}
+['range','conf','sort'].forEach(i=>$('#'+i).onchange=render);
+$('#tbl').onclick=e=>{const w=$('#table');w.hidden=!w.hidden;$('#grid').hidden=!w.hidden;e.target.textContent=w.hidden?'Table':'Charts';e.target.setAttribute('aria-pressed',!w.hidden);render()};
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,120)});render();
+</script>
+</body>
+</html>
