@@ -42,3 +42,28 @@ def test_thin_days_are_gaps():
     s = sent("BOS", [0.1] * 5)
     s[2]["n"] = "3"
     assert build.assemble(s, [], [], [])["teams"]["BOS"]["raw"][2] is None
+
+
+def test_dump_filters_samples_and_drops_partial_days(tmp_path, monkeypatch):
+    import datetime as dt
+    import json
+
+    import zstandard
+
+    import fetch_dump
+    t0 = int(dt.datetime(2026, 11, 1, tzinfo=dt.timezone.utc).timestamp())
+    lines = []
+    for m in range(0, 3 * 1440):  # three UTC days, one comment a minute per subreddit
+        for sub, body in (("lakers", "great win"), ("aww", "great cat"), ("NBASpurs", "terrible loss")):
+            lines.append(json.dumps({"subreddit": sub, "author": "a", "created_utc": t0 + m * 60, "body": body, "id": f"{sub}{m}"}))
+    raw = "\n".join(lines).encode()
+    p = tmp_path / "RC_2026-11.zst"
+    p.write_bytes(zstandard.ZstdCompressor().compress(raw))
+    monkeypatch.setattr(fetch_dump, "CHUNK", 1000)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data").mkdir()
+    fetch_dump.main([str(p)])
+    rows = build.read("data/sentiment.csv")
+    assert {(r["team"], r["date"]) for r in rows} == {(t, d) for t in ("LAL", "SA") for d in ("2026-11-01", "2026-11-02")}
+    assert all(r["n"] == "800" for r in rows)
+    assert all((float(r["mean"]) > 0) == (r["team"] == "LAL") for r in rows)

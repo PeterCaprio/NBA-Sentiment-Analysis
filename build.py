@@ -67,7 +67,10 @@ def reason(i, delta, dates, games, events):
 
 
 def assemble(sent, games, events, posts):
-    dates = sorted({r["date"] for r in sent})
+    have = sorted({r["date"] for r in sent})
+    first = dt.date.fromisoformat(have[0])
+    n_days = (dt.date.fromisoformat(have[-1]) - first).days + 1
+    dates = [(first + dt.timedelta(days=i)).isoformat() for i in range(n_days)]
     by = {(r["team"], r["date"]): r for r in sent}
     top = {(p["team"], p["date"]): p for p in posts}
     teams, all_d = {}, []
@@ -76,18 +79,21 @@ def assemble(sent, games, events, posts):
         for d in dates:
             r = by.get((t, d))
             raw.append(float(r["mean"]) if r and r["mean"] and int(r["n"]) >= MIN_N else None)
-        gl = []
+        gl, w, l = [], 0, 0
         for g in games:
-            if t in (g["home"], g["away"]) and g["date"] in dates:
+            if t in (g["home"], g["away"]):
                 home = g["home"] == t
                 pf, pa = int(g["home_pts"]), int(g["away_pts"])
                 if not home:
                     pf, pa = pa, pf
+                w, l = w + (pf > pa), l + (pf < pa)
+                if g["date"] not in dates:
+                    continue
                 gl.append({"d": g["date"], "r": "W" if pf > pa else "L", "pf": pf, "pa": pa,
                            "opp": g["away"] if home else g["home"], "home": home})
         dl = deltas(raw)
         all_d += [v for v in dl if v is not None]
-        teams[t] = {"name": name, "sub": sub, "conf": conf, "raw": raw, "line": smooth(raw), "games": gl, "_d": dl,
+        teams[t] = {"name": name, "sub": sub, "conf": conf, "raw": raw, "line": smooth(raw), "games": gl, "w": w, "l": l, "_d": dl,
                     "n": [int(by[(t, d)]["n"]) if (t, d) in by else 0 for d in dates]}
     sd = st.pstdev(all_d) if len(all_d) > 1 else 1
     for t, T in teams.items():
@@ -101,13 +107,14 @@ def assemble(sent, games, events, posts):
                                 "post": p and {"title": p["title"], "id": p["id"]}})
         T["raw"] = [v if v is None else round(v, 3) for v in T["raw"]]
         T["line"] = [v if v is None else round(v, 3) for v in T["line"]]
-        T["w"] = sum(g["r"] == "W" for g in T["games"])
-        T["l"] = len(T["games"]) - T["w"]
     return {"dates": dates, "teams": teams}
 
 
 def main():
-    data = assemble(read("data/sentiment.csv"), read("data/games.csv"), read("data/events.csv"), read("data/top_posts.csv"))
+    sent = read("data/sentiment.csv")
+    if not sent:
+        raise SystemExit("data/sentiment.csv is missing or empty")
+    data = assemble(sent, read("data/games.csv"), read("data/events.csv"), read("data/top_posts.csv"))
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     with open("template.html") as f:
         html = f.read().replace("/*DATA*/null", blob)
